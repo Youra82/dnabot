@@ -103,26 +103,34 @@ def main():
             return
         _record_team(strategies)
 
-        for strat in strategies:
-            if not isinstance(strat, dict) or not strat.get('active', False):
-                continue
+        # Papier-Zwilling ("echtgeld": {"aktiv": true, "zwilling": true}): nach der Echtgeld-Runde dieselben
+        # Strategien im Papierkonto artifacts/papier -- eigener Tracker, Logs *_zwilling.log, kein Telegram
+        eg = settings.get('echtgeld') if isinstance(settings.get('echtgeld'), dict) else {}
+        runden = [False] + ([True] if eg.get('aktiv', True) and eg.get('zwilling') is True else [])
+        for zwilling in runden:
+            if zwilling:
+                logging.info("--- Papier-Zwilling ---")
+            env = dict(os.environ, DNABOT_ZWILLING='1' if zwilling else '0')
+            for strat in strategies:
+                if not isinstance(strat, dict) or not strat.get('active', False):
+                    continue
 
-            symbol = strat.get('symbol')
-            timeframe = strat.get('timeframe')
+                symbol = strat.get('symbol')
+                timeframe = strat.get('timeframe')
 
-            if not symbol or not timeframe:
-                logging.warning(f"Unvollständige Strategie-Info: {strat}")
-                continue
+                if not symbol or not timeframe:
+                    logging.warning(f"Unvollständige Strategie-Info: {strat}")
+                    continue
 
-            logging.info(f"Starte: {symbol} ({timeframe})")
-            cmd = [python_exe, runner_script, '--symbol', symbol, '--timeframe', timeframe]
+                logging.info(f"Starte{' [ZWILLING]' if zwilling else ''}: {symbol} ({timeframe})")
+                cmd = [python_exe, runner_script, '--symbol', symbol, '--timeframe', timeframe]
 
-            try:
-                proc = subprocess.Popen(cmd)
-                logging.info(f"PID {proc.pid}: {symbol} ({timeframe})")
-                time.sleep(2)
-            except Exception as e:
-                logging.error(f"Fehler beim Starten für {symbol}: {e}")
+                try:
+                    proc = subprocess.Popen(cmd, env=env)
+                    logging.info(f"PID {proc.pid}: {symbol} ({timeframe})")
+                    time.sleep(2)
+                except Exception as e:
+                    logging.error(f"Fehler beim Starten für {symbol}: {e}")
 
     except FileNotFoundError as e:
         logging.critical(f"Datei nicht gefunden: {e}")

@@ -14,3 +14,7 @@ artifacts/cache/
 .DS_Store
 recherche/
 livedaten/
+
+# Papier-Zwilling (Kontrolle zum Echtgeld)
+artifacts/papier/
+artifacts/tracker_zwilling/

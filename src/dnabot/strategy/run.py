@@ -11,7 +11,12 @@ import ccxt
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 sys.path.append(os.path.join(PROJECT_ROOT, 'src'))
 
-from dnabot.utils.exchange import Exchange
+from dnabot.utils.exchange import Exchange, PapierExchange
+
+# Papier-Zwilling: der master_runner startet run.py ein zweites Mal mit DNABOT_ZWILLING=1, wenn settings.json
+# "echtgeld": {"aktiv": true, "zwilling": true} steht. Dann Papierkonto artifacts/papier statt Bitget-Orders,
+# eigener Tracker (artifacts/tracker_zwilling), eigenes Log (*_zwilling.log), kein Telegram, kein Schluessel.
+ZWILLING = os.environ.get('DNABOT_ZWILLING') == '1'
 from dnabot.utils.telegram import send_message
 from dnabot.utils.trade_manager import full_trade_cycle, get_tracker_file_path
 from dnabot.utils.guardian import guardian_decorator
@@ -19,7 +24,7 @@ from dnabot.utils.strategy_overrides import find_strategy_overrides
 
 
 def setup_logging(symbol: str, timeframe: str) -> logging.Logger:
-    safe_filename = f"{symbol.replace('/', '').replace(':', '')}_{timeframe}"
+    safe_filename = f"{symbol.replace('/', '').replace(':', '')}_{timeframe}" + ('_zwilling' if ZWILLING else '')
     log_dir = os.path.join(PROJECT_ROOT, 'logs')
     os.makedirs(log_dir, exist_ok=True)
     log_file = os.path.join(log_dir, f'dnabot_{safe_filename}.log')
@@ -98,7 +103,13 @@ def run_for_account(account, telegram_config, params, logger):
     logger.info(f"--- Starte dnabot (momentum_exit) für {symbol} ({timeframe}) auf Account '{account_name}' ---")
 
     try:
-        exchange = Exchange(account)
+        if ZWILLING:
+            from dnabot.utils.papier_boerse import startkapital
+            with open(os.path.join(PROJECT_ROOT, 'settings.json'), 'r') as f:
+                settings = json.load(f)
+            exchange = PapierExchange(os.path.join(PROJECT_ROOT, 'artifacts', 'papier'), startkapital(settings))
+        else:
+            exchange = Exchange(account)
         full_trade_cycle(exchange, params, telegram_config, logger)
     except ccxt.AuthenticationError:
         logger.critical("Authentifizierungsfehler! API-Schlüssel prüfen!")
@@ -122,8 +133,11 @@ def main():
         with open(os.path.join(PROJECT_ROOT, 'settings.json'), 'r') as f:
             settings = json.load(f)
 
-        with open(os.path.join(PROJECT_ROOT, 'secret.json'), 'r') as f:
-            secrets = json.load(f)
+        if ZWILLING:                       # Papier-Zwilling: kein Schluessel, kein Telegram
+            secrets = {'dnabot': [{'name': 'Zwilling'}], 'telegram': {}}
+        else:
+            with open(os.path.join(PROJECT_ROOT, 'secret.json'), 'r') as f:
+                secrets = json.load(f)
 
         params = load_config(symbol, timeframe, settings)
         logger.info(f"Config geladen für {symbol} ({timeframe}).")

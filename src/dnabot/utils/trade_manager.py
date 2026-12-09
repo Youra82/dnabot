@@ -20,7 +20,10 @@ import pandas as pd
 from datetime import datetime, timezone
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-TRACKER_DIR = os.path.join(PROJECT_ROOT, 'artifacts', 'tracker')
+# Papier-Zwilling (DNABOT_ZWILLING=1, vom master_runner gesetzt): eigener Tracker artifacts/tracker_zwilling;
+# die Risiko-Gen-DB wird nur gelesen (der Zwilling lernt nicht -- sonst verfaelscht er die Echtgeld-Gene).
+ZWILLING = os.environ.get('DNABOT_ZWILLING') == '1'
+TRACKER_DIR = os.path.join(PROJECT_ROOT, 'artifacts', 'tracker_zwilling' if ZWILLING else 'tracker')
 
 sys.path.append(os.path.join(PROJECT_ROOT, 'src'))
 
@@ -912,7 +915,9 @@ def self_learn_from_closed_trade(
 
     risk_gene_id = active_genome.get('risk_gene_id')
     sl_price = active_genome.get('sl_price', 0)
-    if risk_db is not None and risk_gene_id and entry_price > 0 and sl_price:
+    if ZWILLING:
+        logger.info("Papier-Zwilling: kein Eintrag in die Risiko-Gen-DB (nur Echtgeld lernt).")
+    elif risk_db is not None and risk_gene_id and entry_price > 0 and sl_price:
         sl_pct = abs(entry_price - sl_price) / entry_price * 100.0
         risk_db.record_trade(
             risk_gene_id=risk_gene_id,

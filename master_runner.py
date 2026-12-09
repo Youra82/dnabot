@@ -90,6 +90,28 @@ def _speicher_abwarten(log=print, mindest_mb=1000, max_warten_s=600):
         time.sleep(10)
 
 
+# "Optimierung laeuft"-Marken aller Bots auf diesem Rechner (Pfade relativ zum gemeinsamen Bot-Ordner). Laeuft eine,
+# setzt die Zwillingsrunde aus: Optimierer und Zwillinge sollen den MiniPC nie gleichzeitig belasten. Marken aelter als
+# 12 h stammen von abgebrochenen Laeufen (z. B. OOM) und zaehlen nicht.
+OPTIMIERER_MARKEN = ['mbot/artifacts/cache/.optimization_in_progress', 'stbot/data/cache/.optimization_in_progress',
+                     'zerobot/data/cache/.optimization_in_progress', 'fibot/.optimization_in_progress',
+                     'dnabot/artifacts/cache/.optimization_in_progress', 'ltbbot/data/cache/.optimization_in_progress',
+                     'ltbbot/data/cache/.parameter_search_in_progress', 'jaegerbot/artifacts/db/.optimization_in_progress']
+
+
+def _optimierung_laeuft(max_alter_h=12):
+    """Name des Bots, dessen Optimierung gerade laeuft, sonst None."""
+    basis = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    jetzt = time.time()
+    for rel in OPTIMIERER_MARKEN:
+        try:
+            if jetzt - os.path.getmtime(os.path.join(basis, rel)) < max_alter_h * 3600:
+                return rel.split('/')[0]
+        except OSError:
+            pass
+    return None
+
+
 def _zwilling_nacheinander(befehle, env_name, log=print, zeitlimit=300):
     """Papier-Zwilling: run.py je Strategie NACHEINANDER (immer nur ein Prozess, wartet aufs Ende) -- die
     Zwillingsrunde laeuft versetzt per eigenem Cron (master_runner.py --zwilling) und darf den MiniPC zur
@@ -114,6 +136,10 @@ def zwilling_main():
         settings = json.load(f)
     eg = settings.get('echtgeld') if isinstance(settings.get('echtgeld'), dict) else {}
     if not (eg.get('aktiv', True) and eg.get('zwilling') is True):
+        return
+    opt = _optimierung_laeuft()
+    if opt:
+        print(f"[ZWILLING] Optimierung von {opt} laeuft -- Zwillingsrunde ausgesetzt", flush=True)
         return
     python_exe = _resolve_python_exe()
     runner_script = os.path.join(SCRIPT_DIR, 'src', 'dnabot', 'strategy', 'run.py')

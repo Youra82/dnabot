@@ -65,7 +65,7 @@
   "optimization_settings": {
     "schedule": {
       "_info": "day_of_week: 0=Montag, 6=Sonntag | hour: 0-23 (24h Format). Steuert wie oft auto_optimizer_scheduler.py die volle Pipeline anstoesst: Risiko-Gen-Discovery -> Backtest aller discovered Paare -> Portfolio-Optimierung (--auto-write).",
-      "day_of_week": 2,
+      "day_of_week": 0,
       "hour": 0,
       "minute": 10,
       "interval": {
@@ -85,5 +85,9 @@
     "aktiv": true,
     "zwilling": true,
     "papier_startkapital": 93
+  },
+  "live_vs_backtest_check_settings": {
+    "_info": "UTC-Stunde des taeglichen Live-vs-Backtest-Vergleichs. Je Bot eine eigene Stunde (mbot 5, dnabot 6, zerobot 7, jaegerbot-Selbstcheck 8, stbot 9, ltbbot 10, fibot 11), damit die Vergleiche nie gleichzeitig laufen (2026-12-09).",
+    "send_hour": 6
   }
 }

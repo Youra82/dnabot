@@ -64,6 +64,39 @@ def _record_team(strategies):
         logging.warning(f"Teamhistorie nicht geschrieben: {e}")
 
 
+def _zwilling_nacheinander(befehle, env_name, log=print, zeitlimit=300):
+    """Papier-Zwilling: run.py je Strategie NACHEINANDER (immer nur ein Prozess, wartet aufs Ende) -- die
+    Zwillingsrunde laeuft versetzt per eigenem Cron (master_runner.py --zwilling) und darf den MiniPC zur
+    Viertelstunden-Spitze der Echtgeld-Laeufe nicht zusaetzlich belasten (OOM 09.12.2026)."""
+    env = dict(os.environ, **{env_name: '1'})
+    for name, cmd in befehle:
+        log(f"[ZWILLING] {name}")
+        try:
+            subprocess.run(cmd, env=env, timeout=zeitlimit)
+        except subprocess.TimeoutExpired:
+            log(f"[ZWILLING] {name}: nach {zeitlimit}s abgebrochen")
+        except Exception as e:
+            log(f"[ZWILLING] {name}: Fehler {e}")
+
+
+def zwilling_main():
+    """Nur der Papier-Zwilling ("echtgeld": {"aktiv": true, "zwilling": true}) -- eigener, versetzter Cron
+    (master_runner.py --zwilling), Strategien nacheinander. Kein Optimizer, kein Tagesabgleich, kein Schluessel."""
+    with open(os.path.join(SCRIPT_DIR, 'settings.json'), 'r') as f:
+        settings = json.load(f)
+    eg = settings.get('echtgeld') if isinstance(settings.get('echtgeld'), dict) else {}
+    if not (eg.get('aktiv', True) and eg.get('zwilling') is True):
+        return
+    python_exe = _resolve_python_exe()
+    runner_script = os.path.join(SCRIPT_DIR, 'src', 'dnabot', 'strategy', 'run.py')
+    befehle = []
+    for strat in settings.get('live_trading_settings', {}).get('active_strategies', []):
+        if isinstance(strat, dict) and strat.get('active', False) and strat.get('symbol') and strat.get('timeframe'):
+            befehle.append((f"{strat['symbol']} ({strat['timeframe']})",
+                            [python_exe, runner_script, '--symbol', strat['symbol'], '--timeframe', strat['timeframe']]))
+    _zwilling_nacheinander(befehle, 'DNABOT_ZWILLING', log=logging.info)
+
+
 def main():
     settings_file = os.path.join(SCRIPT_DIR, 'settings.json')
     secret_file = os.path.join(SCRIPT_DIR, 'secret.json')
@@ -103,11 +136,8 @@ def main():
             return
         _record_team(strategies)
 
-        # Papier-Zwilling ("echtgeld": {"aktiv": true, "zwilling": true}): nach der Echtgeld-Runde dieselben
-        # Strategien im Papierkonto artifacts/papier -- eigener Tracker, Logs *_zwilling.log, kein Telegram
-        eg = settings.get('echtgeld') if isinstance(settings.get('echtgeld'), dict) else {}
-        runden = [False] + ([True] if eg.get('aktiv', True) and eg.get('zwilling') is True else [])
-        for zwilling in runden:
+        # Papier-Zwilling: NICHT hier, sondern versetzt per eigenem Cron (master_runner.py --zwilling)
+        for zwilling in [False]:
             if zwilling:
                 logging.info("--- Papier-Zwilling ---")
             env = dict(os.environ, DNABOT_ZWILLING='1' if zwilling else '0')
@@ -141,4 +171,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if '--zwilling' in sys.argv:
+        zwilling_main()
+    else:
+        main()

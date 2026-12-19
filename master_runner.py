@@ -132,6 +132,11 @@ def lauf(nur_zwilling=False):
 
 
 def main():
+    unbekannt = [a for a in sys.argv[1:] if a != '--nur-zwilling']
+    if unbekannt:
+        # z. B. der alte Zwillings-Aufruf aus der Zeitplaner-Kette: nie einen Echtgeld-Lauf ohne dnabot.lock starten
+        log.warning(f"Unbekannte Argumente {unbekannt} -- kein Lauf (der Zwilling laeuft im Hauptlauf mit).")
+        return
     nur_zwilling = '--nur-zwilling' in sys.argv
     try:
         lauf(nur_zwilling)

@@ -327,6 +327,23 @@ class Exchange:
             logger.error(f"Fehler bei offenen Positionen {symbol}: {e}", exc_info=True)
             return []
 
+    def fetch_all_positions(self):
+        """Alle offenen Positionen des Kontos (H76-Abgleich). Wirft bei API-Fehler."""
+        params = {'productType': 'USDT-FUTURES', 'marginCoin': 'USDT'}
+        return [p for p in self.exchange.fetch_positions(None, params=params)
+                if abs(float(p.get('contracts') or 0)) > 1e-12]
+
+    def fetch_open_trigger_orders_streng(self, symbol: str):
+        """Offene Trigger-Orders (normal_plan) eines Symbols. Wirft bei API-Fehler: der H76-Abgleich darf eine
+        fehlende Antwort nie als 'keine Stopps mehr da' lesen."""
+        return self.exchange.fetch_open_orders(symbol, params={'stop': True, 'productType': 'USDT-FUTURES'})
+
+    def konto_usdt(self) -> dict:
+        """{'frei', 'gesamt'} (gesamt = Kontowert inkl. offener Gewinne/Verluste). Wirft bei API-Fehler."""
+        b = self.exchange.fetch_balance(params={'marginCoin': 'USDT', 'productType': 'USDT-FUTURES'})
+        u = b.get('USDT') or {}
+        return {'frei': float(u.get('free') or 0.0), 'gesamt': float(u.get('total') or 0.0)}
+
     def fetch_open_orders(self, symbol: str):
         if not self.markets:
             return []
@@ -575,6 +592,22 @@ class PapierExchange(Exchange):
             out.append(self.boerse.ccxt_position(p, kurs))
         return out
 
+    def fetch_all_positions(self):
+        out = []
+        for p in self.boerse.positionen(None):
+            try:
+                kurs = self.boerse.kurs(p['symbol'])
+            except Exception:
+                kurs = None
+            out.append(self.boerse.ccxt_position(p, kurs))
+        return out
+
+    def fetch_open_trigger_orders_streng(self, symbol: str):
+        return self.fetch_open_trigger_orders(symbol)
+
+    def konto_usdt(self) -> dict:
+        return {'frei': float(self.boerse.frei()), 'gesamt': float(self.boerse.kontowert())}
+
     def fetch_open_orders(self, symbol: str):
         return [self.boerse.ccxt_order(x) for x in self.boerse.offene_orders(symbol) if x['typ'] == 'limit']
 
@@ -606,7 +639,7 @@ class PapierExchange(Exchange):
         return self.boerse.stornieren_alle(symbol)
 
     def set_margin_mode(self, symbol, margin_mode='isolated'):
-        return None
+        self.boerse.setze_modus(symbol, margin_mode)
 
     def set_leverage(self, symbol, leverage, margin_mode='isolated'):
         self.boerse.setze_hebel(symbol, leverage)

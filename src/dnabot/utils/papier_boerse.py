@@ -13,6 +13,8 @@ Buchung wie an der Boerse (isolierte Margin, USDT-Perpetuals, Hedge-Modus: je Sy
   als Market (Spread + Taker); Trigger-Limit wird nach dem Ausloesen zur Limit-Order.
   Nachkaeufe stocken die Position auf (Durchschnittspreis), reduceOnly-Orders schliessen ganz oder teilweise.
   Liquidation bei Einstieg -/+ (1/Hebel - 0,5 %): die Margin der Position ist weg.
+  Cross-Margin je Symbol (setze_modus(symbol, "cross"), 2026-12-19 fuer dnabot H76): Marge = Notional/Hebel, keine
+  Liquidation je Position (an der Boerse haftet das ganze Konto; die Stopps begrenzen den Verlust).
   Funding: echte Bitget-Saetze zu jeder Abrechnungsstunde (wie papier.py).
 Abrechnung: bei jedem Zugriff fuer das Symbol mit den abgeschlossenen 1m-Kerzen seit der letzten Pruefung (bei Luecken
 ueber 3 Tage 15m). Kursweg je Kerze wie im stbot-Backtester: gruene Kerze Eroeffnung -> Tief -> Hoch -> Schluss, rote
@@ -176,6 +178,7 @@ class PapierBoerse:
         self.o.setdefault("orders", [])
         self.o.setdefault("geprueft", {})
         self.o.setdefault("hebel", {})
+        self.o.setdefault("modus", {})
         self.o.setdefault("n", 0)
 
     @staticmethod
@@ -254,6 +257,11 @@ class PapierBoerse:
     def setze_hebel(self, symbol, hebel):
         with self.tx():
             self.o["hebel"][symbol] = max(1, int(float(hebel)))
+
+    def setze_modus(self, symbol, modus):
+        """'cross'/'crossed' oder 'isolated' (gilt fuer neu eroeffnete Positionen des Symbols)."""
+        with self.tx():
+            self.o["modus"][symbol] = "crossed" if str(modus).lower() in ("cross", "crossed") else "isolated"
 
     def hebel(self, symbol):
         return int(self.o["hebel"].get(symbol, 1))
@@ -424,7 +432,8 @@ class PapierBoerse:
         p["margin"] += margin
         p["fee_in"] += fee
         p["lev"] = max(1, round(p["qty"] * p["entry"] / p["margin"])) if p["margin"] > 0 else hebel
-        p["liq"] = self.liq_preis(p["entry"], side, p["qty"] * p["entry"] / p["margin"])
+        p["modus"] = self.o.get("modus", {}).get(symbol, p.get("modus", "isolated"))
+        p["liq"] = None if p["modus"] == "crossed" else self.liq_preis(p["entry"], side, p["qty"] * p["entry"] / p["margin"])
         self._sync_sl_tp(symbol)
         return p
 
@@ -590,6 +599,8 @@ class PapierBoerse:
     def _punkt(self, sym, px, eroeffnung, t, t_ende, kerzen):
         """Ein Punkt des Kurswegs: Liquidation, dann Positions-Orders (reduceOnly), dann Einstiegs-Orders."""
         for p in [p for p in self.s["positions"] if p["symbol"] == sym and p["opened_ms"] <= t]:
+            if p.get("liq") is None:
+                continue
             if (px <= p["liq"]) if p["side"] == "long" else (px >= p["liq"]):
                 self._schliessen(p, p["qty"], p["liq"], 0.0, "Liquidation", t_ende, liquidiert=True, kerzen=kerzen)
         offen = [x for x in self.o["orders"] if x["symbol"] == sym and x["status"] == "open" and x["ab_ms"] <= t]
@@ -667,5 +678,6 @@ class PapierBoerse:
         return {"symbol": p["symbol"], "side": p["side"], "contracts": p["qty"], "contractSize": 1.0,
                 "entryPrice": p["entry"], "markPrice": kurs, "unrealizedPnl": upnl, "initialMargin": p["margin"],
                 "collateral": p["margin"], "leverage": p["lev"], "liquidationPrice": p["liq"],
-                "stopLossPrice": p.get("sl"), "takeProfitPrice": p.get("tp"), "marginMode": "isolated",
+                "stopLossPrice": p.get("sl"), "takeProfitPrice": p.get("tp"),
+                "marginMode": "cross" if p.get("modus") == "crossed" else "isolated",
                 "notional": p["qty"] * (kurs or p["entry"]), "timestamp": p["opened_ms"], "info": info}

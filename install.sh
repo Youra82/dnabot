@@ -19,7 +19,7 @@ echo "Installiere Abhängigkeiten..."
 .venv/bin/pip install -r requirements.txt
 
 # Ordner anlegen
-mkdir -p artifacts/db artifacts/tracker artifacts/results logs
+mkdir -p artifacts/h76 artifacts/cache/h76 logs
 
 # Skripte ausführbar machen
 chmod +x *.sh
@@ -37,8 +37,7 @@ echo "Installation abgeschlossen!"
 echo ""
 echo "Nächste Schritte:"
 echo "  1. secret.json mit API-Keys befüllen"
-echo "  2. settings.json konfigurieren (Symbole, Timeframes, active_strategies)"
-echo "  3. .venv/bin/python3 risk_genome_discover.py ausführen (Risiko-Gen-Discovery)"
-echo "  4. active=true in settings.json setzen"
-echo "  5. Cronjob einrichten:"
-echo "     */15 * * * * cd $SCRIPT_DIR && .venv/bin/python3 master_runner.py"
+echo "  2. settings.json: h76.start (Kontostart, UTC) und h76.startkapital (Kontostand) setzen"
+echo "  3. Kerzen laden (einmalig, dauert): .venv/bin/python3 run_backtest.py --aktualisieren"
+echo "  4. Cronjob einrichten (alle 5 Minuten, 30 s nach dem Kerzenschluss):"
+echo "     */5 * * * * /usr/bin/flock -n $SCRIPT_DIR/dnabot.lock /bin/sh -c \"sleep 30; cd $SCRIPT_DIR && .venv/bin/python3 master_runner.py >> logs/cron.log 2>&1\""

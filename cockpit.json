@@ -1,7 +1,7 @@
 {
   "papier": "artifacts/papier/konto.json",
   "format": "std",
-  "takt_min": 15,
+  "takt_min": 5,
   "ohne_sl": false,
   "echtgeld_standard": true
 }

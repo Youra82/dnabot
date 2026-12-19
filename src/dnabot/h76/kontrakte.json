@@ -1,0 +1,87 @@
+{
+ "_info": "Bitget USDT-Perps: Mengen-Schrittweite und Mindestmenge (Coins), max. Hebel; abgefragt 2026-12-19 (oeffentlich, load_markets). Die Simulation rundet jede Menge hierauf ab -> Live und Backtest handeln dieselben Mengen.",
+ "BTC": {
+  "schritt": 0.0001,
+  "min": 0.0001,
+  "preis_schritt": 0.1,
+  "max_hebel": 150
+ },
+ "XRP": {
+  "schritt": 1.0,
+  "min": 1.0,
+  "preis_schritt": 0.0001,
+  "max_hebel": 125
+ },
+ "ETH": {
+  "schritt": 0.01,
+  "min": 0.01,
+  "preis_schritt": 0.01,
+  "max_hebel": 150
+ },
+ "SOL": {
+  "schritt": 0.1,
+  "min": 0.1,
+  "preis_schritt": 0.001,
+  "max_hebel": 100
+ },
+ "ADA": {
+  "schritt": 1.0,
+  "min": 1.0,
+  "preis_schritt": 0.0001,
+  "max_hebel": 75
+ },
+ "AAVE": {
+  "schritt": 0.1,
+  "min": 0.1,
+  "preis_schritt": 0.01,
+  "max_hebel": 75
+ },
+ "DOGE": {
+  "schritt": 1.0,
+  "min": 1.0,
+  "preis_schritt": 1e-05,
+  "max_hebel": 75
+ },
+ "NEAR": {
+  "schritt": 1.0,
+  "min": 1.0,
+  "preis_schritt": 0.0001,
+  "max_hebel": 75
+ },
+ "ARB": {
+  "schritt": 0.01,
+  "min": 0.01,
+  "preis_schritt": 1e-05,
+  "max_hebel": 50
+ },
+ "AVAX": {
+  "schritt": 0.1,
+  "min": 0.1,
+  "preis_schritt": 0.001,
+  "max_hebel": 75
+ },
+ "BNB": {
+  "schritt": 0.01,
+  "min": 0.01,
+  "preis_schritt": 0.01,
+  "max_hebel": 75
+ },
+ "DOT": {
+  "schritt": 1.0,
+  "min": 1.0,
+  "preis_schritt": 0.001,
+  "max_hebel": 75
+ },
+ "LINK": {
+  "schritt": 1.0,
+  "min": 1.0,
+  "preis_schritt": 0.001,
+  "max_hebel": 75
+ },
+ "LTC": {
+  "schritt": 0.1,
+  "min": 0.1,
+  "preis_schritt": 0.01,
+  "max_hebel": 75
+ }
+}

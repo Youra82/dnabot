@@ -10,6 +10,7 @@ artifacts/results/
 artifacts/db/
 artifacts/tmp/
 artifacts/cache/
+artifacts/h76/
 *.log
 .DS_Store
 recherche/

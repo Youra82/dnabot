@@ -133,18 +133,25 @@ def zwilling_main():
     eg = settings.get('echtgeld') if isinstance(settings.get('echtgeld'), dict) else {}
     if not (eg.get('aktiv', True) and eg.get('zwilling') is True):
         return
-    opt = _optimierung_laeuft()
-    if opt:
-        print(f"[ZWILLING] Optimierung von {opt} laeuft -- Zwillingsrunde ausgesetzt", flush=True)
-        return
     python_exe = _resolve_python_exe()
     runner_script = os.path.join(SCRIPT_DIR, 'src', 'dnabot', 'strategy', 'run.py')
     befehle = []
     for strat in settings.get('live_trading_settings', {}).get('active_strategies', []):
         if isinstance(strat, dict) and strat.get('active', False) and strat.get('symbol') and strat.get('timeframe'):
-            befehle.append((f"{strat['symbol']} ({strat['timeframe']})",
+            befehle.append((f"{strat['symbol']} ({strat['timeframe']})", strat['timeframe'],
                             [python_exe, runner_script, '--symbol', strat['symbol'], '--timeframe', strat['timeframe']]))
-    _zwilling_nacheinander(befehle, 'DNABOT_ZWILLING', log=logging.info)
+    opt = _optimierung_laeuft()
+    if opt:
+        # Waehrend einer Optimierung nur Strategien mit frischem Kerzenschluss (30 min: dnabot wertet sonst die letzte
+        # Kerze verspaetet aus; die :22-Runde ist die zweite Chance, falls die Kette um :07 laenger braucht)
+        from zwilling_takt import waehrend_optimierung
+        befehle = waehrend_optimierung(befehle, 30)
+        if not befehle:
+            print(f"[ZWILLING] Optimierung von {opt} laeuft -- Zwillingsrunde ausgesetzt", flush=True)
+            return
+        print(f"[ZWILLING] Optimierung von {opt} laeuft -- nur {len(befehle)} Strategie(n) mit frischem "
+              f"Kerzenschluss", flush=True)
+    _zwilling_nacheinander([(n, c) for n, _tf, c in befehle], 'DNABOT_ZWILLING', log=logging.info)
 
 
 def main():

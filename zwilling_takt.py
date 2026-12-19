@@ -1,4 +1,4 @@
-"""Papier-Zwilling waehrend einer Optimierung (identische Datei in stbot, zerobot und dnabot; mbot hat die
+"""Papier-Zwilling waehrend einer Optimierung (identische Datei in stbot, zerobot, dnabot und ltbbot; mbot hat die
 Entsprechung in src/mbot/v2/handel.kerzenschluss_offen).
 
 Laeuft die Optimierung eines Bots (Marke .*_in_progress), setzt die Zwillingsrunde aus, damit der MiniPC nicht

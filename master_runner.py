@@ -119,7 +119,10 @@ def lauf(nur_zwilling=False):
             ke = handel.konto_einstellungen(settings, zwilling)
             kv = system.buchen(TR, ke['start'], ke['startkapital'], ke['einzahlungen'], KO, bis)
             buch = handel.gebucht(kv['buchungen'])
-            erg = handel.abgleichen(ex, buch, pd.Timestamp.now(tz='UTC'), tg, zwilling, not fehlt, KO)
+            if not ex.markets:
+                log.warning(f'{name}: Maerkte fehlen -- Einstiege erst im naechsten Lauf (innerhalb der Frist).')
+            erg = handel.abgleichen(ex, buch, pd.Timestamp.now(tz='UTC'), tg, zwilling,
+                                    not fehlt and bool(ex.markets), KO)
             handel.stand_schreiben(zwilling, kv['buchungen'], kv, erg, jetzt, bis)
             log.info(f"{name}: Buchung {kv['gesamt'].iloc[-1]:.2f} USDT | eroeffnet {erg['eroeffnet']} | "
                      f"geschlossen {erg['geschlossen']} | Panzer {erg['panzer']} | verpasst {erg['verpasst']}"

@@ -25,12 +25,18 @@ class Exchange:
             'options': {'defaultType': 'swap'},
             'enableRateLimit': True,
         })
-        try:
-            self.markets = self.exchange.load_markets()
-            logger.info("Märkte geladen.")
-        except Exception as e:
-            logger.critical(f"Märkte konnten nicht geladen werden: {e}")
-            self.markets = {}
+        # Swap-Maerkte brauchen keine Spot-Waehrungsliste (GET spot/public/coins): faellt sie aus, scheiterte
+        # sonst das ganze load_markets (Mini-PC 19.12.2026 18:36 UTC).
+        self.exchange.has['fetchCurrencies'] = False
+        self.markets = {}
+        for versuch in range(3):
+            try:
+                self.markets = self.exchange.load_markets()
+                logger.info("Märkte geladen.")
+                break
+            except Exception as e:
+                logger.critical(f"Märkte konnten nicht geladen werden (Versuch {versuch + 1}/3): {e}")
+                time.sleep(2)
 
     def fetch_recent_ohlcv(self, symbol, timeframe, limit=1000):
         """Laedt die letzten `limit` Kerzen ueber Vorwaerts-Paginierung ab einem berechneten Startzeitpunkt.

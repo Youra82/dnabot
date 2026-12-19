@@ -362,7 +362,7 @@ def _mengen_pruefen(T, pos, erg, name, tg, zwilling):
             bad.append(f"{k[0]} {k[1]}: Boerse {b:g}, H76 {a:g}")
     if bad:
         erg['warnungen'] += bad
-        z = lesen('stand', zwilling, {})
+        z = lesen('stand', zwilling, {}).get('letzter_lauf') or {}        # stand_schreiben legt erg dort ab
         if sorted(bad) != sorted(z.get('mengen_gemeldet', [])):
             log.warning(f"{name}: Mengen weichen ab: {'; '.join(bad)}")
             _tg(tg, f"⚠️ {name}: Positionsmengen weichen ab (nicht von H76: wird nicht angefasst):\n" + '\n'.join(bad))

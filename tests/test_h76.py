@@ -303,3 +303,19 @@ def test_abgleich_isolierte_altposition_blockiert_coin(stand_tmp):
     assert erg['eroeffnet'] == 0 and ex.pos == {('XRP', 'short'): 19.0} and not ex.trig
     tr = handel.lesen('tracker', True, {})['trades']
     assert [t['status'] for t in tr.values()] == ['fehlgeschlagen']
+
+
+def test_mengenwarnung_nur_einmal_per_telegram(stand_tmp, monkeypatch):
+    meldungen = []
+    monkeypatch.setattr(handel, '_tg', lambda tg, msg: meldungen.append(msg))
+    ex = ScheinBoerse()
+    ex.pos[('ADA', 'short')] = 120.0                                     # fremde Altposition
+    leer = _buch().iloc[0:0]
+    jetzt = pd.Timestamp('2026-12-20 04:01', tz='UTC')
+    for i in range(3):
+        erg = handel.abgleichen(ex, leer, jetzt + pd.Timedelta(minutes=5 * i), {}, zwilling=True)
+        handel.schreiben('stand', True, dict(letzter_lauf=erg))          # wie stand_schreiben
+    assert len(meldungen) == 1 and 'ADA short' in meldungen[0]
+    ex.pos[('ADA', 'short')] = 60.0                                      # Aenderung -> neue Meldung
+    erg = handel.abgleichen(ex, leer, jetzt + pd.Timedelta(minutes=20), {}, zwilling=True)
+    assert len(meldungen) == 2
